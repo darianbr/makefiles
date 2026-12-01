@@ -11,7 +11,7 @@ endif
 ifndef MF_WTREE_TARGETS_INCLUDED
 MF_WTREE_TARGETS_INCLUDED := 1
 
-.PHONY: help install clean up down status
+.PHONY: help install clean up down status start stop routes
 
 install:: mf-wtree-ensure
 	@echo '[wtree] binary ready'
@@ -37,6 +37,12 @@ down:: mf-wtree-ensure
 status:: mf-wtree-ensure
 	@case "$$WTREE_BIN" in */*) ;; *) WTREE_BIN="./$$WTREE_BIN" ;; esac; \
 	"$$WTREE_BIN" status
+
+start: up
+
+stop: down
+
+routes: status
 
 clean::
 	@echo '[wtree] clean skipped (active routes and proxy are unchanged)'

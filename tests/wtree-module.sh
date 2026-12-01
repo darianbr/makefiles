@@ -88,7 +88,7 @@ contains() { grep -F -- "$2" "$1" >/dev/null || { cat "$1" >&2; fail "missing $2
 
 # Help and scoped clean must not provision binaries or invoke the CLI.
 run wtree help
-contains "$tmp/out" 'Available targets: clean down help install status up'
+contains "$tmp/out" 'Available targets: clean down help install routes start status stop up'
 run wtree clean
 [[ ! -e "$CURL_LOG" && ! -e "$CLI_LOG" && ! -d .makefiles/tools ]] || fail 'help/clean had side effects'
 
@@ -117,6 +117,11 @@ contains "$TOOL_LOG" tar
 contains "$CLI_LOG" 'args: <up> <--port> <3000> <--slug> <my-branch>'
 contains "$CLI_LOG" 'version=<0.1.0> engine=<podman> cert=</cert path/fullchain.pem> key=</key path/privkey.pem>'
 run wtree status
+run wtree routes
+run wtree start WTREE_PORT=3000 WTREE_SLUG=my-branch
+run wtree stop WTREE_SLUG=my-branch
+contains "$CLI_LOG" 'args: <status>'
+contains "$CLI_LOG" 'args: <down> <--slug> <my-branch>'
 run wtree down WTREE_SLUG=my-branch
 contains "$CLI_LOG" 'args: <status>'
 contains "$CLI_LOG" 'args: <down> <--slug> <my-branch>'
