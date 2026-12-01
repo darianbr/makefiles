@@ -275,6 +275,7 @@ file layout and target safety rules.
 | wtree | `start:` | Alias for `up`; registers the current route and reuses `WTREE_PORT`. |
 | wtree | `stop:` | Alias for `down`; removes the current route or `WTREE_SLUG`. |
 | wtree | `routes:` | Alias for `status`; lists registered routes. |
+| wtree | `machine:` | Controls the proxy machine with `start` or `stop`; Linux Caddy, macOS relay-start only. |
 | wtree | `clean::` | No-op; does not remove routes or stop the proxy. |
 
 ### Worktree proxy
@@ -284,7 +285,18 @@ Include `.makefiles/modules/wtree/Makefile` using the bootstrap pattern above.
 `WTREE_SLUG=your-slug` to override branch inference, `make wtree status` to
 list routes, `make wtree routes` for the route list, `make wtree start WTREE_PORT=3000` to register, and `make wtree stop` to remove the current worktree's route.
 An unset or empty `WTREE_PORT` makes `up` fail before installing or invoking
-the CLI. The CLI validates the port's value.
+the CLI.
+Positional arguments are supported for the simple route forms:
+
+```sh
+make wtree start 3000 my-slug
+make wtree stop my-slug
+make wtree machine start
+make wtree machine stop
+```
+
+Positional `start` values map to `WTREE_PORT` and `WTREE_SLUG`; positional `stop` maps to `WTREE_SLUG`. Variable form remains supported. Linux `machine start/stop` controls the Caddy container. On macOS, `machine start` ensures the native relay; `machine stop` reports unsupported because the current relay has no stop command.
+ The CLI validates the port's value.
 The project owns starting and stopping its development server. The CLI does
 not check whether the upstream port is listening. Removing a route does not
 stop the server or the shared proxy container.

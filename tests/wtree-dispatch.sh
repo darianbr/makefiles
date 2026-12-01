@@ -13,7 +13,7 @@ cat > "$tmp/bootstrap/Makefile" <<'EOF'
 EOF
 printf '\t%s\n' 'curl -sf "file://$$MAKEFILES_REPO/fetch" | bash /dev/stdin $*' >> "$tmp/bootstrap/Makefile"
 (cd "$tmp/bootstrap" && MAKEFILES_REPO="$repo" MAKEFILES_BASE_URL="file://$repo/modules" "$make_bin" --no-print-directory wtree help > "$tmp/bootstrap.out" 2>&1) || { cat "$tmp/bootstrap.out" >&2; exit 1; }
-grep -F 'Available targets: clean down help install status up' "$tmp/bootstrap.out" >/dev/null
+grep -F 'Available targets: clean down help install machine routes start status stop up' "$tmp/bootstrap.out" >/dev/null
 cmp "$repo/modules/manifest.txt" "$tmp/bootstrap/.makefiles/modules/manifest.txt"
 [[ ! -d "$tmp/bootstrap/.makefiles/tools" ]] || { echo 'FAIL: bootstrap help installed a binary' >&2; exit 1; }
 cd "$tmp/project"
@@ -84,6 +84,12 @@ for order in other-first wtree-first; do
   : > "$DISPATCH_LOG"
   run wtree status
   assert_log $'wtree-status\n' "$order: scoped wtree ran an aggregate recipe or ran twice"
+  : > "$DISPATCH_LOG"
+  run wtree start 3001 foo
+  assert_log $'wtree-up --port 3001 --slug foo\n' "$order: positional wtree start arguments were not mapped"
+  : > "$DISPATCH_LOG"
+  run wtree machine start
+  assert_log $'wtree-machine start\n' "$order: nested wtree machine start was not dispatched"
   : > "$DISPATCH_LOG"
   run other status
   assert_log $'other-prerequisite\nother-status\n' "$order: scoped other ran an aggregate recipe or ran twice"
