@@ -272,6 +272,9 @@ file layout and target safety rules.
 | wtree | `up::` | Registers the current worktree with `WTREE_PORT` and optional `WTREE_SLUG`. |
 | wtree | `down::` | Unregisters the current worktree, or the route selected by `WTREE_SLUG`. |
 | wtree | `status::` | Lists registered routes. |
+| wtree | `start:` | Alias for `up`; registers the current route and reuses `WTREE_PORT`. |
+| wtree | `stop:` | Alias for `down`; removes the current route or `WTREE_SLUG`. |
+| wtree | `routes:` | Alias for `status`; lists registered routes. |
 | wtree | `clean::` | No-op; does not remove routes or stop the proxy. |
 
 ### Worktree proxy
@@ -279,7 +282,7 @@ file layout and target safety rules.
 Include `.makefiles/modules/wtree/Makefile` using the bootstrap pattern above.
 `make wtree up WTREE_PORT=3000` registers a local HTTPS route; use
 `WTREE_SLUG=your-slug` to override branch inference, `make wtree status` to
-list routes, and `make wtree down` to remove the current worktree's route.
+list routes, `make wtree routes` for the route list, `make wtree start WTREE_PORT=3000` to register, and `make wtree stop` to remove the current worktree's route.
 An unset or empty `WTREE_PORT` makes `up` fail before installing or invoking
 the CLI. The CLI validates the port's value.
 The project owns starting and stopping its development server. The CLI does
