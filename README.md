@@ -313,7 +313,7 @@ does not install Go.
 
 | Variable | Purpose |
 |----------|---------|
-| `WTREE_VERSION` | Release version without `v` (default `0.1.0`). |
+| `WTREE_VERSION` | Release version without `v` (default `0.2.0`). |
 | `WTREE_BIN` | Executable file path (default `.makefiles/tools/wtree-$(WTREE_VERSION)`); symlinks and directories are rejected. |
 | `WTREE_RELEASE_URL` | HTTPS release directory (default `https://github.com/darianbr/worktree/releases/download/v$(WTREE_VERSION)`); override if releases are hosted elsewhere. |
 | `WTREE_PORT` | Local development-server port passed to `up`; required by the CLI. |

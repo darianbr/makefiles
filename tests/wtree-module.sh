@@ -108,14 +108,14 @@ contains "$tmp/out" 'WTREE_PORT'
 
 # First run downloads exactly the target archive and manifest, verifies and executes it.
 run wtree up WTREE_PORT=3000 WTREE_SLUG=my-branch WTREE_CONTAINER_ENGINE=podman WTREE_CERT_FILE='/cert path/fullchain.pem' WTREE_KEY_FILE='/key path/privkey.pem'
-[[ -x .makefiles/tools/wtree-0.1.0 ]] || fail 'binary missing or not executable'
+[[ -x .makefiles/tools/wtree-0.2.0 ]] || fail 'binary missing or not executable'
 [[ $(wc -l < "$CURL_LOG") -eq 2 ]] || fail 'expected exactly two downloads'
-contains "$CURL_LOG" '/v0.1.0/wtree_0.1.0_linux_amd64.tar.gz'
-contains "$CURL_LOG" '/v0.1.0/SHA256SUMS'
+contains "$CURL_LOG" '/v0.2.0/wtree_0.2.0_linux_amd64.tar.gz'
+contains "$CURL_LOG" '/v0.2.0/SHA256SUMS'
 contains "$TOOL_LOG" sha256sum
 contains "$TOOL_LOG" tar
 contains "$CLI_LOG" 'args: <up> <--port> <3000> <--slug> <my-branch>'
-contains "$CLI_LOG" 'version=<0.1.0> engine=<podman> cert=</cert path/fullchain.pem> key=</key path/privkey.pem>'
+contains "$CLI_LOG" 'version=<0.2.0> engine=<podman> cert=</cert path/fullchain.pem> key=</key path/privkey.pem>'
 run wtree status
 run wtree routes
 run wtree start WTREE_PORT=3000 WTREE_SLUG=my-branch
@@ -192,7 +192,7 @@ contains "$tmp/out" 'WTREE_BIN'
 
 before=$(wc -l < "$CLI_LOG")
 run wtree clean
-[[ $(wc -l < "$CLI_LOG") -eq $before && -x .makefiles/tools/wtree-0.1.0 ]] || fail 'clean touched CLI or binary'
+[[ $(wc -l < "$CLI_LOG") -eq $before && -x .makefiles/tools/wtree-0.2.0 ]] || fail 'clean touched CLI or binary'
 
 # A consumer can compose the module with a project-owned foreground server.
 cat > Makefile <<'EOF'
