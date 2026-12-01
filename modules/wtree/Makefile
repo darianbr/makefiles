@@ -30,7 +30,7 @@ $(error wtree: Makefiles module registry is missing or invalid)
 endif
 
 MF_CURRENT_MODULE_ENTRY := $(lastword $(filter %/modules/wtree/Makefile,$(MAKEFILE_LIST)))
-$(eval $(call mf_register_module,$(MF_CURRENT_MODULE_ENTRY),clean install help up down status start stop routes))
+$(eval $(call mf_register_module,$(MF_CURRENT_MODULE_ENTRY),clean install help up down status start stop routes machine))
 
 -include .makefiles/modules/wtree/prerequisites.mk
 -include .makefiles/modules/wtree/targets.mk
