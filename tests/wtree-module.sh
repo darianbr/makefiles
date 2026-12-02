@@ -4,6 +4,11 @@ unset MAKEFLAGS GNUMAKEFLAGS MF_LEGACY_GOALS MF_SCOPED_MODULE
 unset WTREE_VERSION WTREE_BIN WTREE_RELEASE_URL WTREE_PORT WTREE_SLUG WTREE_CONTAINER_ENGINE WTREE_CERT_FILE WTREE_KEY_FILE
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
+default_version=$(awk -F':=' '/^WTREE_VERSION_DEFAULT[[:space:]]*:=[[:space:]]*/ { gsub(/[[:space:]]/, "", $2); print $2; exit }' "$repo/modules/wtree/version.mk")
+if [[ -z "$default_version" ]]; then
+  echo 'tests require WTREE_VERSION_DEFAULT in modules/wtree/version.mk' >&2
+  exit 1
+fi
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 real_tar=$(command -v tar)
@@ -21,7 +26,7 @@ mkdir -p "$tmp/bin" "$tmp/releases" "$tmp/archive" "$tmp/project"
 cat > "$tmp/project/Makefile" <<'EOF'
 -include .makefiles/modules/wtree/Makefile
 EOF
-for version in 0.2.0 0.3.0; do
+for version in 0.2.0 "$default_version"; do
   printf '#!/bin/sh\nfixture_version=%s\n' "$version" > "$tmp/archive/wtree"
   cat >> "$tmp/archive/wtree" <<'EOF'
 printf 'args:' >> "$CLI_LOG"
@@ -141,14 +146,14 @@ contains "$tmp/out" 'WTREE_PORT'
 
 # First run downloads exactly the target archive and manifest, verifies and executes it.
 run wtree add WTREE_PORT=3000 WTREE_SLUG=my-branch WTREE_CERT_FILE='/cert path/fullchain.pem' WTREE_KEY_FILE='/key path/privkey.pem'
-[[ -x .makefiles/tools/wtree-0.3.0 ]] || fail 'binary missing or not executable'
+[[ -x ".makefiles/tools/wtree-$default_version" ]] || fail 'binary missing or not executable'
 [[ $(wc -l < "$CURL_LOG") -eq 2 ]] || fail 'expected exactly two downloads'
-contains "$CURL_LOG" '/v0.3.0/wtree_0.3.0_linux_amd64.tar.gz'
-contains "$CURL_LOG" '/v0.3.0/SHA256SUMS'
+contains "$CURL_LOG" "/v$default_version/wtree_${default_version}_linux_amd64.tar.gz"
+contains "$CURL_LOG" "/v$default_version/SHA256SUMS"
 contains "$TOOL_LOG" sha256sum
 contains "$TOOL_LOG" tar
 contains "$CLI_LOG" 'args: <add> <3000> <my-branch>'
-contains "$CLI_LOG" 'version=<0.3.0> cert=</cert path/fullchain.pem> key=</key path/privkey.pem>'
+contains "$CLI_LOG" "version=<$default_version> cert=</cert path/fullchain.pem> key=</key path/privkey.pem>"
 run wtree status
 run wtree start
 run wtree stop
@@ -242,7 +247,7 @@ contains "$tmp/out" 'WTREE_BIN'
 
 before=$(wc -l < "$CLI_LOG")
 run wtree clean
-[[ $(wc -l < "$CLI_LOG") -eq $before && -x .makefiles/tools/wtree-0.3.0 ]] || fail 'clean touched CLI or binary'
+[[ $(wc -l < "$CLI_LOG") -eq $before && -x ".makefiles/tools/wtree-$default_version" ]] || fail 'clean touched CLI or binary'
 
 # A consumer can compose the module with a project-owned foreground server.
 cat > Makefile <<'EOF'
@@ -302,8 +307,9 @@ TEST_ARCH=riscv64 fails wtree install WTREE_VERSION=0.2.0
 contains "$tmp/out" 'unsupported'
 fails wtree install WTREE_VERSION=0.2.0 WTREE_RELEASE_URL=http://example.invalid
 contains "$tmp/out" 'HTTPS'
-fails wtree install WTREE_VERSION=0.4.0
-[[ ! -e .makefiles/tools/wtree-0.4.0 ]] || fail 'failed download installed binary'
+missing_version=9.9.9
+fails wtree install "WTREE_VERSION=$missing_version"
+[[ ! -e ".makefiles/tools/wtree-$missing_version" ]] || fail 'failed download installed binary'
 mkdir "$tmp/empty-path"
 if PATH="$tmp/empty-path" "$real_make" --no-print-directory wtree install WTREE_VERSION=0.2.0 >"$tmp/out" 2>&1; then
   fail 'missing curl was accepted'

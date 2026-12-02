@@ -11,7 +11,8 @@ endif
 ifndef MF_WTREE_PREREQUISITES_INCLUDED
 MF_WTREE_PREREQUISITES_INCLUDED := 1
 
-WTREE_VERSION ?= 0.3.0
+-include .makefiles/modules/wtree/version.mk
+WTREE_VERSION ?= $(or $(strip $(WTREE_VERSION_DEFAULT)),0.4.0)
 WTREE_BIN ?= $(MF_TOOLS_ROOT)wtree-$(WTREE_VERSION)
 WTREE_RELEASE_URL ?= https://github.com/darianbr/worktree/releases/download/v$(WTREE_VERSION)
 WTREE_PORT ?=
