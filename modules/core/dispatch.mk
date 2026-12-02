@@ -14,6 +14,9 @@ ifneq ($(filter 1,$(words $(MAKECMDGOALS))),1)
 MF_DISPATCH_MODULE := $(word 1,$(MAKECMDGOALS))
 MF_DISPATCH_TARGET := $(word 2,$(MAKECMDGOALS))
 MF_DISPATCH_ARGS := $(wordlist 3,$(words $(MAKECMDGOALS)),$(MAKECMDGOALS))
+mf_dispatch_chars := a b c d e f g h i j k l m n o p q r s t u v w x y z A B C D E F G H I J K L M N O P Q R S T U V W X Y Z 0 1 2 3 4 5 6 7 8 9 - _ . / : +
+mf_dispatch_strip = $(if $(1),$(call mf_dispatch_strip,$(wordlist 2,$(words $(1)),$(1)),$(subst $(firstword $(1)),,$(2))),$(2))
+MF_DISPATCH_SETUP_OVERRIDES := $(strip $(foreach var,$(.VARIABLES),$(if $(filter command line,$(origin $(var))),$(if $(filter WTREE_%,$(var)),,$(if $(strip $(call mf_dispatch_strip,$(mf_dispatch_chars),$(value $(var)))),,$(var)='$(value $(var))')))))
 MF_DISPATCH_ARG_1 := $(word 1,$(MF_DISPATCH_ARGS))
 MF_DISPATCH_ARG_2 := $(word 2,$(MF_DISPATCH_ARGS))
 MF_DISPATCH_ARG_3 := $(word 3,$(MF_DISPATCH_ARGS))
@@ -60,7 +63,7 @@ $(MF_DISPATCH_MODULE)::
 		exit 2; \
 	else \
 		if [ -n "$(MF_DISPATCH_SETUP)" ] && [ -n "$(filter $(MF_DISPATCH_MODULE):$(MF_DISPATCH_TARGET),$(MF_DISPATCH_SETUP_PAIRS))" ]; then \
-			$(MAKE) --no-print-directory "$(MF_DISPATCH_SETUP)" || exit $$?; \
+			$(MAKE) --no-print-directory $(MF_DISPATCH_SETUP_OVERRIDES) "$(MF_DISPATCH_SETUP)" || exit $$?; \
 		fi; \
 		$(MAKE) MF_SCOPED_MODULE="$(MF_DISPATCH_MODULE)" MF_DISPATCH_TARGET="$(MF_DISPATCH_TARGET)" $(if $(filter wtree,$(MF_DISPATCH_MODULE)),,MF_DISPATCH_ARG_1="$(MF_DISPATCH_ARG_1)" MF_DISPATCH_ARG_2="$(MF_DISPATCH_ARG_2)" MF_DISPATCH_ARG_3="$(MF_DISPATCH_ARG_3)" MF_DISPATCH_ARG_4="$(MF_DISPATCH_ARG_4)") -f "$(MF_MODULE_ENTRY_$(MF_DISPATCH_MODULE))" "$(MF_DISPATCH_TARGET)"; \
 	fi
