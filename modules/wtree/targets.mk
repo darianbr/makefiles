@@ -1,6 +1,6 @@
 #
 # Filename: modules/wtree/targets.mk
-# Last edited: 2026-12-02 12:23:04
+# Last edited: 2026-12-02 18:45:58
 # Description: Public local worktree proxy targets.
 #
 
@@ -17,7 +17,7 @@ install:: mf-wtree-ensure
 	@echo '[wtree] binary ready'
 
 ifeq ($(strip $(MF_SCOPED_MODULE)),wtree)
-.PHONY: add remove start stop
+.PHONY: add remove start stop migrate-config
 
 add:
 	@if [ "$$MF_WTREE_ARG_COUNT" -gt 0 ]; then port=$$MF_DISPATCH_ARG_1; else port=$$WTREE_PORT; fi; \
@@ -44,6 +44,17 @@ remove: mf-wtree-ensure
 start stop: mf-wtree-ensure
 	@case "$$WTREE_BIN" in */*) ;; *) WTREE_BIN="./$$WTREE_BIN" ;; esac; \
 	"$$WTREE_BIN" "$$MF_DISPATCH_TARGET"
+
+# Migration is an explicit offline operation: never bootstrap a binary here.
+migrate-config:
+	@if [ "$$(uname -s)" != Darwin ]; then echo '[wtree] migrate-config is only available on macOS' >&2; exit 1; fi; \
+	dest=$$WTREE_BIN; \
+	if [ -z "$$dest" ]; then echo '[wtree] migrate-config requires an existing executable WTREE_BIN' >&2; exit 1; fi; \
+	case "$$dest" in /*) ;; *) dest="./$$dest" ;; esac; \
+	if [ -L "$$dest" ] || [ ! -f "$$dest" ] || [ ! -x "$$dest" ]; then \
+		echo '[wtree] migrate-config requires an existing non-symlink executable WTREE_BIN (no download)' >&2; exit 1; \
+	fi; \
+	"$$dest" migrate-config
 endif
 
 status:: mf-wtree-ensure

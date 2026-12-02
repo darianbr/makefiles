@@ -1,6 +1,6 @@
 #
 # Filename: modules/wtree/Makefile
-# Last edited: 2026-12-02 12:28:18
+# Last edited: 2026-12-02 18:45:58
 # Description: Register the local worktree proxy module.
 #
 
@@ -46,7 +46,7 @@ ifeq ($(MF_DISPATCH_MODULE),wtree)
 # back into MAKEFLAGS: GNU Make would re-evaluate literal $(...) expressions.
 # Required wtree values are passed through the environment instead.
 wtree: override MAKEOVERRIDES :=
-ifneq ($(filter add remove start stop,$(MF_DISPATCH_TARGET)),)
+ifneq ($(filter add remove start stop migrate-config,$(MF_DISPATCH_TARGET)),)
 .PHONY: $(MF_DISPATCH_TARGET)
 $(MF_DISPATCH_TARGET):
 endif
@@ -67,7 +67,7 @@ $(error wtree: Makefiles module registry is missing or invalid)
 endif
 
 MF_CURRENT_MODULE_ENTRY := $(lastword $(filter %/modules/wtree/Makefile,$(MAKEFILE_LIST)))
-$(eval $(call mf_register_module,$(MF_CURRENT_MODULE_ENTRY),clean install help add remove status start stop))
+$(eval $(call mf_register_module,$(MF_CURRENT_MODULE_ENTRY),clean install help add remove status start stop migrate-config))
 
 -include .makefiles/modules/wtree/prerequisites.mk
 -include .makefiles/modules/wtree/targets.mk

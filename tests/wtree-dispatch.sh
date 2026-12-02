@@ -13,7 +13,7 @@ cat > "$tmp/bootstrap/Makefile" <<'EOF'
 EOF
 printf '\t%s\n' 'curl -sf "file://$$MAKEFILES_REPO/fetch" | bash /dev/stdin $*' >> "$tmp/bootstrap/Makefile"
 (cd "$tmp/bootstrap" && MAKEFILES_REPO="$repo" MAKEFILES_BASE_URL="file://$repo/modules" "$make_bin" --no-print-directory wtree help > "$tmp/bootstrap.out" 2>&1) || { cat "$tmp/bootstrap.out" >&2; exit 1; }
-grep -F 'Available targets: add clean help install remove start status stop' "$tmp/bootstrap.out" >/dev/null
+grep -F 'Available targets: add clean help install migrate-config remove start status stop' "$tmp/bootstrap.out" >/dev/null
 cmp "$repo/modules/manifest.txt" "$tmp/bootstrap/.makefiles/modules/manifest.txt"
 [[ ! -d "$tmp/bootstrap/.makefiles/tools" ]] || { echo 'FAIL: bootstrap help installed a binary' >&2; exit 1; }
 cd "$tmp/project"
@@ -39,6 +39,8 @@ $(eval $(call mf_register_module,$(MF_CURRENT_MODULE_ENTRY),clean install help s
 .PHONY: status other-prerequisite
 status:: other-prerequisite
 	@echo other-status >> "$$DISPATCH_LOG"
+migrate-config:
+	@echo other-migration >> "$$DISPATCH_LOG"
 other-prerequisite:
 	@echo other-prerequisite >> "$$DISPATCH_LOG"
 clean::
@@ -53,7 +55,11 @@ cat > "$tmp/bin/true" <<'EOF'
 echo 'untrusted true executed' >> "$DISPATCH_LOG"
 exit 99
 EOF
-chmod +x "$tmp/bin/wtree" "$tmp/bin/true"
+cat > "$tmp/bin/uname" <<'EOF'
+#!/bin/sh
+if [ "$1" = -s ]; then echo "${TEST_OS:-Linux}"; else exec /usr/bin/uname "$@"; fi
+EOF
+chmod +x "$tmp/bin/wtree" "$tmp/bin/true" "$tmp/bin/uname"
 export PATH="$tmp/bin:$PATH" WTREE_BIN="$tmp/bin/wtree" DISPATCH_LOG="$tmp/dispatch.log"
 fail() { echo "FAIL: $*" >&2; exit 1; }
 run() { "$make_bin" --no-print-directory "$@" > "$tmp/out" 2>&1 || { cat "$tmp/out" >&2; fail "make $*"; }; }
@@ -94,6 +100,12 @@ for order in other-first wtree-first; do
   run wtree stop
   assert_log $'wtree-stop\n' "$order: scoped wtree stop was not dispatched"
   : > "$DISPATCH_LOG"
+  TEST_OS=Darwin run wtree migrate-config
+  assert_log $'wtree-migrate-config\n' "$order: migration was not dispatched exactly once"
+  : > "$DISPATCH_LOG"
+  TEST_OS=Darwin run -j4 wtree migrate-config
+  assert_log $'wtree-migrate-config\n' "$order: parallel migration was not dispatched exactly once"
+  : > "$DISPATCH_LOG"
   run wtree remove foo
   assert_log $'wtree-remove foo\n' "$order: scoped wtree remove was not dispatched"
   : > "$DISPATCH_LOG"
@@ -121,6 +133,21 @@ for order in other-first wtree-first; do
   [[ $(grep -c '^wtree-status$' "$DISPATCH_LOG") -eq 1 && $(grep -c '^other-status$' "$DISPATCH_LOG") -eq 1 ]] || fail "$order: multiple goals duplicated status"
   echo "dispatch tests passed: $order"
 done
+
+# A project can opt migration into the scoped setup hook without also running
+# another module's unscoped migration recipe.
+cat > Makefile <<'EOF'
+MF_DISPATCH_SETUP := project-setup
+MF_DISPATCH_SETUP_PAIRS := wtree:migrate-config
+include .makefiles/modules/other/Makefile
+include .makefiles/modules/wtree/Makefile
+.PHONY: project-setup
+project-setup:
+	@echo setup >> "$$DISPATCH_LOG"
+EOF
+: > "$DISPATCH_LOG"
+TEST_OS=Darwin run wtree migrate-config
+assert_log $'setup\nwtree-migrate-config\n' 'migration setup hook or scoped isolation failed'
 
 # Scoped setup must retain ordinary command-line precedence without evaluating
 # hostile wtree values when recursive makes are launched.
