@@ -165,10 +165,11 @@ of discovery/cache prerequisites.
 
 Keep the one-argument interface intact: `make <target>` continues to aggregate
 the target across imported modules in GNU Make import order, and shared root
-contributions remain available there. The exact two-goal form is the only
-reserved form for scoped dispatch; consumers that previously used two
-independent goals in that form can opt out with `MF_LEGACY_GOALS=1`. Invocations
-with one goal or more than two goals retain their existing interpretation.
+contributions remain available there. Two-goal forms are reserved for scoped
+dispatch; consumers that previously used two independent goals in that form
+can opt out with `MF_LEGACY_GOALS=1`. A recognized module followed by a target
+and further goals is also scoped: the extra goals become positional arguments.
+The wtree module validates which positional arguments are accepted.
 
 Consumers can run a setup target before selected scoped invocations by setting
 `MF_DISPATCH_SETUP` to the target name and listing applicable `module:target`
@@ -269,56 +270,49 @@ file layout and target safety rules.
 | vitest | `coverage-open::` | Regenerates the HTML coverage report and opens it with `BROWSER`, `xdg-open`, or `open`. |
 | vitest | `clean::` | Removes Vitest coverage output through shared clean guardrails. |
 | wtree | `install::` | Lazily installs the pinned, SHA-256-verified CLI in `.makefiles/tools/`. |
-| wtree | `up::` | Registers the current worktree with `WTREE_PORT` and optional `WTREE_SLUG`. |
-| wtree | `down::` | Unregisters the current worktree, or the route selected by `WTREE_SLUG`. |
+| wtree | `add` | Registers the current worktree with a port and optional slug. |
+| wtree | `remove` | Unregisters the current worktree, or the route selected by a slug. |
 | wtree | `status::` | Lists registered routes. |
-| wtree | `start:` | Alias for `up`; registers the current route and reuses `WTREE_PORT`. |
-| wtree | `stop:` | Alias for `down`; removes the current route or `WTREE_SLUG`. |
-| wtree | `routes:` | Alias for `status`; lists registered routes. |
-| wtree | `machine:` | Controls the proxy machine with `start` or `stop`; Linux Caddy, macOS relay-start only. |
+| wtree | `start` | Starts the shared proxy. |
+| wtree | `stop` | Stops the shared proxy. |
 | wtree | `clean::` | No-op; does not remove routes or stop the proxy. |
 
 ### Worktree proxy
 
 Include `.makefiles/modules/wtree/Makefile` using the bootstrap pattern above.
-`make wtree up WTREE_PORT=3000` registers a local HTTPS route; use
-`WTREE_SLUG=your-slug` to override branch inference, `make wtree status` to
-list routes, `make wtree routes` for the route list, `make wtree start WTREE_PORT=3000` to register, and `make wtree stop` to remove the current worktree's route.
-An unset or empty `WTREE_PORT` makes `up` fail before installing or invoking
-the CLI.
-Positional arguments are supported for the simple route forms:
+Use the scoped commands:
 
 ```sh
-make wtree start 3000 my-slug
-make wtree stop my-slug
-make wtree machine start
-make wtree machine stop
+make wtree add 3000 my-slug  # slug is optional
+make wtree remove my-slug    # slug is optional
+make wtree status
+make wtree start
+make wtree stop
 ```
 
-Positional `start` values map to `WTREE_PORT` and `WTREE_SLUG`; positional `stop` maps to `WTREE_SLUG`. Variable form remains supported. Linux `machine start/stop` controls the Caddy container. On macOS, `machine start` ensures the native relay; `machine stop` reports unsupported because the current relay has no stop command.
- The CLI validates the port's value.
+`WTREE_PORT` and `WTREE_SLUG` are alternatives to positional values; positional
+values take precedence. An absent port makes `add` fail before installation.
+The CLI validates the port and slug. GNU Make flattens goal arguments, so
+positional tokens are limited to letters, digits, dot, underscore and hyphen.
 The project owns starting and stopping its development server. The CLI does
 not check whether the upstream port is listening. Removing a route does not
-stop the server or the shared proxy container.
+stop the server or the shared proxy.
 
-The first `install`, `up`, `down`, or `status` downloads only the matching
+The first `install`, `add`, `remove`, `start`, `stop`, or `status` downloads only the matching
 `wtree_<version>_<os>_<arch>.tar.gz` and `SHA256SUMS` over HTTPS, verifies
 SHA-256, and atomically installs the executable. `help` and scoped `clean`
 do not download or run it. Release archives are selected for Linux and macOS
-on amd64 and arm64; Windows is not yet supported. The macOS proxy runtime has
-not been validated: Docker Desktop's VM-based host networking does not guarantee
-the intended loopback-only boundary. Bootstrap needs `curl`, `tar`, `uname`, `awk`,
+on amd64 and arm64; Windows is not yet supported. Bootstrap needs `curl`, `tar`, `uname`, `awk`,
 `mktemp`, and either `sha256sum` or `shasum`, plus standard file utilities. It
 does not install Go.
 
 | Variable | Purpose |
 |----------|---------|
-| `WTREE_VERSION` | Release version without `v` (default `0.2.0`). |
+| `WTREE_VERSION` | Release version without `v` (default `0.3.0`). |
 | `WTREE_BIN` | Executable file path (default `.makefiles/tools/wtree-$(WTREE_VERSION)`); symlinks and directories are rejected. |
 | `WTREE_RELEASE_URL` | HTTPS release directory (default `https://github.com/darianbr/worktree/releases/download/v$(WTREE_VERSION)`); override if releases are hosted elsewhere. |
-| `WTREE_PORT` | Local development-server port passed to `up`; required by the CLI. |
-| `WTREE_SLUG` | Optional route slug passed to `up` and `down`. |
-| `WTREE_CONTAINER_ENGINE` | Optional engine override forwarded to the CLI. |
+| `WTREE_PORT` | Alternative local development-server port for `add`. |
+| `WTREE_SLUG` | Alternative optional route slug for `add` and `remove`. |
 | `WTREE_CERT_FILE`, `WTREE_KEY_FILE` | Optional certificate and key paths forwarded to the CLI. |
 
 The checksum manifest is downloaded from the same HTTPS release directory as
@@ -328,19 +322,17 @@ signature. Trust the selected release host. Existing executable files at
 user is responsible for the binary and for changing the path when switching
 versions. A missing or non-executable regular file is installed or replaced.
 
-The wildcard certificate and matching private key must be provisioned separately;
-they are never downloaded by this module. The CLI defaults to the `wtree/tls/`
-directory under the user's configuration directory. Keep key material out of Git.
-The CLI checks the certificate pair, validity and wildcard name, but does not
-verify its chain against client trust roots. Certificate renewal and controlled
-proxy recreation after certificate replacement are external responsibilities.
-Linux rootless containers may require an administrator to permit binding port
-443. `WTREE_SELINUX_RELABEL=1` opts Podman into potentially recursive,
-persistent relabeling of the configuration directory and TLS files; consult the
-CLI documentation before enabling it.
-The assumed default release location must exist before automatic installation can
-work; set `WTREE_RELEASE_URL` to the actual HTTPS release directory if different,
-or set `WTREE_BIN` to an existing executable.
+The native proxy listens on loopback port 443 on both Linux and macOS; it needs
+sudo authorization for the bind, but no container engine. The CLI provisions
+a local CA and wildcard certificate when needed; the CA must be trusted
+separately by the intended clients. Keep the CA and leaf private keys out of Git.
+Restart the proxy after replacing TLS files. See the wtree documentation for
+trust setup, migration and platform validation.
+
+The selected release must contain these commands and the native proxy; releases
+older than `0.3.0` are incompatible. Set `WTREE_RELEASE_URL` or `WTREE_VERSION`
+when using a different compatible published release, or set `WTREE_BIN` to a
+compatible locally built binary.
 
 Aggregate-contributing targets use double-colon (`::`) so multiple modules can contribute to the same target name. `make clean` runs the shared root cleanup and the `clean::` recipes from every imported module that defines them, in import order; for the Composer + Docker example above, that is root + composer + docker. The Codeception, PHPUnit, and Composer clean recipes are independent and do not invoke one another.
 

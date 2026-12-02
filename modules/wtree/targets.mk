@@ -1,6 +1,6 @@
 #
 # Filename: modules/wtree/targets.mk
-# Last edited: 2026-11-20
+# Last edited: 2026-12-02 12:23:04
 # Description: Public local worktree proxy targets.
 #
 
@@ -11,64 +11,44 @@ endif
 ifndef MF_WTREE_TARGETS_INCLUDED
 MF_WTREE_TARGETS_INCLUDED := 1
 
-.PHONY: help install clean up down status start stop routes machine
+.PHONY: help install clean status
 
 install:: mf-wtree-ensure
 	@echo '[wtree] binary ready'
 
-up::
-	@if [ -z "$$WTREE_PORT" ]; then echo '[wtree] WTREE_PORT is required for up' >&2; exit 1; fi
+ifeq ($(strip $(MF_SCOPED_MODULE)),wtree)
+.PHONY: add remove start stop
+
+add:
+	@if [ "$$MF_WTREE_ARG_COUNT" -gt 0 ]; then port=$$MF_DISPATCH_ARG_1; else port=$$WTREE_PORT; fi; \
+	if [ -z "$$port" ]; then echo '[wtree] port or WTREE_PORT is required for add' >&2; exit 1; fi
 	@$(MAKE) --no-print-directory -f .makefiles/modules/wtree/Makefile mf-wtree-ensure
 	@case "$$WTREE_BIN" in */*) ;; *) WTREE_BIN="./$$WTREE_BIN" ;; esac; \
-	if [ -n "$$WTREE_SLUG" ]; then \
-		"$$WTREE_BIN" up --port "$$WTREE_PORT" --slug "$$WTREE_SLUG"; \
+	if [ "$$MF_WTREE_ARG_COUNT" -gt 0 ]; then port=$$MF_DISPATCH_ARG_1; else port=$$WTREE_PORT; fi; \
+	if [ "$$MF_WTREE_ARG_COUNT" -gt 1 ]; then slug=$$MF_DISPATCH_ARG_2; else slug=$$WTREE_SLUG; fi; \
+	if [ -n "$$slug" ]; then \
+		"$$WTREE_BIN" add "$$port" "$$slug"; \
 	else \
-		"$$WTREE_BIN" up --port "$$WTREE_PORT"; \
+		"$$WTREE_BIN" add "$$port"; \
 	fi
 
-down:: mf-wtree-ensure
+remove: mf-wtree-ensure
 	@case "$$WTREE_BIN" in */*) ;; *) WTREE_BIN="./$$WTREE_BIN" ;; esac; \
-	if [ -n "$$WTREE_SLUG" ]; then \
-		"$$WTREE_BIN" down --slug "$$WTREE_SLUG"; \
+	if [ "$$MF_WTREE_ARG_COUNT" -gt 0 ]; then slug=$$MF_DISPATCH_ARG_1; else slug=$$WTREE_SLUG; fi; \
+	if [ -n "$$slug" ]; then \
+		"$$WTREE_BIN" remove "$$slug"; \
 	else \
-		"$$WTREE_BIN" down; \
+		"$$WTREE_BIN" remove; \
 	fi
+
+start stop: mf-wtree-ensure
+	@case "$$WTREE_BIN" in */*) ;; *) WTREE_BIN="./$$WTREE_BIN" ;; esac; \
+	"$$WTREE_BIN" "$$MF_DISPATCH_TARGET"
+endif
 
 status:: mf-wtree-ensure
 	@case "$$WTREE_BIN" in */*) ;; *) WTREE_BIN="./$$WTREE_BIN" ;; esac; \
 	"$$WTREE_BIN" status
-
-start: up
-ifeq ($(strip $(MF_SCOPED_MODULE)),wtree)
-ifeq ($(strip $(MF_DISPATCH_TARGET)),start)
-ifneq ($(strip $(MF_DISPATCH_ARG_1)),)
-WTREE_PORT := $(MF_DISPATCH_ARG_1)
-endif
-ifneq ($(strip $(MF_DISPATCH_ARG_2)),)
-WTREE_SLUG := $(MF_DISPATCH_ARG_2)
-endif
-endif
-endif
-
-stop: down
-ifeq ($(strip $(MF_SCOPED_MODULE)),wtree)
-ifeq ($(strip $(MF_DISPATCH_TARGET)),stop)
-ifneq ($(strip $(MF_DISPATCH_ARG_1)),)
-WTREE_SLUG := $(MF_DISPATCH_ARG_1)
-endif
-endif
-endif
-
-routes: status
-
-machine:
-	@case "$(MF_DISPATCH_ARG_1)" in \
-		start|stop) ;; \
-		*) echo '[wtree] machine action must be start or stop' >&2; exit 2 ;; \
-	esac
-	@$(MAKE) --no-print-directory -f .makefiles/modules/wtree/Makefile mf-wtree-ensure
-	@case "$$WTREE_BIN" in */*) ;; *) WTREE_BIN="./$$WTREE_BIN" ;; esac; \
-	"$$WTREE_BIN" machine $(MF_DISPATCH_ARG_1)
 
 clean::
 	@echo '[wtree] clean skipped (active routes and proxy are unchanged)'
