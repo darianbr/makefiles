@@ -275,6 +275,7 @@ file layout and target safety rules.
 | wtree | `status::` | Lists registered routes. |
 | wtree | `start` | Starts the shared proxy. |
 | wtree | `stop` | Stops the shared proxy. |
+| wtree | `migrate-config` | Explicit offline macOS configuration migration; requires an existing migration-capable binary. |
 | wtree | `clean::` | No-op; does not remove routes or stop the proxy. |
 
 ### Worktree proxy
@@ -288,7 +289,21 @@ make wtree remove my-slug    # slug is optional
 make wtree status
 make wtree start
 make wtree stop
+make wtree migrate-config    # macOS only; no arguments
 ```
+
+Migration is explicit; the module target does not download a binary or start
+the proxy. Stop all old wtree binaries and helpers first (v0.2 helpers are
+unguarded), and keep them stopped after migration. The CLI refuses custom
+configuration overrides and ambiguous destinations; it does not merge state.
+See the worktree migration documentation before running it.
+
+The pinned `0.3.0` release does not support `migrate-config`. Once a
+migration-capable implementation is available and verified, use a custom binary,
+for example `make wtree migrate-config WTREE_BIN=/path/to/local/wtree`. The
+worktree migration implementation remains disabled on macOS pending ACL safety
+handling and macOS runtime tests. A compatible release must be published and
+verified before updating the module's version pin.
 
 `WTREE_PORT` and `WTREE_SLUG` are alternatives to positional values; positional
 values take precedence. An absent port makes `add` fail before installation.

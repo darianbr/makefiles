@@ -87,9 +87,46 @@ contains() { grep -F -- "$2" "$1" >/dev/null || { cat "$1" >&2; fail "missing $2
 
 # Help and scoped clean must not provision binaries or invoke the CLI.
 run wtree help
-contains "$tmp/out" 'Available targets: add clean help install remove start status stop'
+contains "$tmp/out" 'Available targets: add clean help install migrate-config remove start status stop'
 run wtree clean
 [[ ! -e "$CURL_LOG" && ! -e "$CLI_LOG" && ! -d .makefiles/tools ]] || fail 'help/clean had side effects'
+
+# Migration requires an existing binary, is scoped and never bootstraps it.
+mkdir -p 'migration tools'
+cat > 'migration tools/wtree' <<'EOF'
+#!/bin/sh
+printf 'args:' >> "$CLI_LOG"
+printf ' <%s>' "$@" >> "$CLI_LOG"
+printf '\nconfig=<%s> cert=<%s> key=<%s>\n' "${WTREE_CONFIG_DIR-}" "${WTREE_CERT_FILE-}" "${WTREE_KEY_FILE-}" >> "$CLI_LOG"
+exit "${MIGRATION_EXIT:-0}"
+EOF
+chmod +x 'migration tools/wtree'
+TEST_OS=Darwin WTREE_CONFIG_DIR='/config path' WTREE_CERT_FILE='/cert path' WTREE_KEY_FILE='/key path' run wtree migrate-config 'WTREE_BIN=migration tools/wtree'
+contains "$CLI_LOG" 'args: <migrate-config>'
+contains "$CLI_LOG" 'config=</config path> cert=</cert path> key=</key path>'
+[[ $(grep -c '^args:' "$CLI_LOG") -eq 1 && ! -e "$CURL_LOG" && ! -d .makefiles/tools ]] || fail 'migration ran extra operations or installed a binary'
+before=$(wc -l < "$CLI_LOG")
+TEST_OS=Darwin fails wtree migrate-config extra 'WTREE_BIN=migration tools/wtree'
+contains "$tmp/out" 'does not accept positional arguments'
+TEST_OS=Linux fails wtree migrate-config 'WTREE_BIN=migration tools/wtree'
+contains "$tmp/out" 'only available on macOS'
+TEST_OS=Darwin fails wtree migrate-config WTREE_BIN=missing-binary
+contains "$tmp/out" 'no download'
+ln -s 'migration tools/wtree' migration-link
+TEST_OS=Darwin fails wtree migrate-config WTREE_BIN=migration-link
+contains "$tmp/out" 'non-symlink executable'
+printf 'not executable\n' > migration-nonexec
+TEST_OS=Darwin fails wtree migrate-config WTREE_BIN=migration-nonexec
+contains "$tmp/out" 'non-symlink executable'
+fails migrate-config
+[[ $(wc -l < "$CLI_LOG") -eq $before && ! -e "$CURL_LOG" && ! -d .makefiles/tools ]] || fail 'invalid migration had side effects'
+TEST_OS=Darwin MIGRATION_EXIT=23 fails wtree migrate-config 'WTREE_BIN=migration tools/wtree'
+[[ $(grep -c '^args: <migrate-config>$' "$CLI_LOG") -eq 2 ]] || fail 'migration error did not propagate'
+literal_bin='migration tools/$(shell touch migration-injected)'
+cp 'migration tools/wtree' "$literal_bin"
+TEST_OS=Darwin run wtree migrate-config "WTREE_BIN=$literal_bin"
+[[ ! -e migration-injected && $(grep -c '^args: <migrate-config>$' "$CLI_LOG") -eq 3 ]] || fail 'migration binary path was evaluated as Make code'
+rm -f "$CLI_LOG"
 
 # A missing or empty port must fail before installation or CLI execution.
 fails wtree add
@@ -156,7 +193,7 @@ before=$(wc -l < "$CLI_LOG")
 for alias in up down routes machine; do fails wtree "$alias"; done
 fails wtree add 3000 slug extra
 fails wtree remove slug extra
-for action in start stop status help install clean; do fails wtree "$action" extra; done
+for action in start stop status help install clean migrate-config; do fails wtree "$action" extra; done
 fails wtree add 3000 'x;touch shell-injected'
 fails wtree remove 'x";touch shell-injected;#'
 fails wtree 'start";touch shell-injected;#'
