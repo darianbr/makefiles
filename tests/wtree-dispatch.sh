@@ -13,7 +13,7 @@ cat > "$tmp/bootstrap/Makefile" <<'EOF'
 EOF
 printf '\t%s\n' 'curl -sf "file://$$MAKEFILES_REPO/fetch" | bash /dev/stdin $*' >> "$tmp/bootstrap/Makefile"
 (cd "$tmp/bootstrap" && MAKEFILES_REPO="$repo" MAKEFILES_BASE_URL="file://$repo/modules" "$make_bin" --no-print-directory wtree help > "$tmp/bootstrap.out" 2>&1) || { cat "$tmp/bootstrap.out" >&2; exit 1; }
-grep -F 'Available targets: clean down help install machine routes start status stop up' "$tmp/bootstrap.out" >/dev/null
+grep -F 'Available targets: add clean help install remove start status stop' "$tmp/bootstrap.out" >/dev/null
 cmp "$repo/modules/manifest.txt" "$tmp/bootstrap/.makefiles/modules/manifest.txt"
 [[ ! -d "$tmp/bootstrap/.makefiles/tools" ]] || { echo 'FAIL: bootstrap help installed a binary' >&2; exit 1; }
 cd "$tmp/project"
@@ -85,11 +85,17 @@ for order in other-first wtree-first; do
   run wtree status
   assert_log $'wtree-status\n' "$order: scoped wtree ran an aggregate recipe or ran twice"
   : > "$DISPATCH_LOG"
-  run wtree start 3001 foo
-  assert_log $'wtree-up --port 3001 --slug foo\n' "$order: positional wtree start arguments were not mapped"
+  run wtree add 3001 foo
+  assert_log $'wtree-add 3001 foo\n' "$order: positional wtree add arguments were not mapped"
   : > "$DISPATCH_LOG"
-  run wtree machine start
-  assert_log $'wtree-machine start\n' "$order: nested wtree machine start was not dispatched"
+  run wtree start
+  assert_log $'wtree-start\n' "$order: scoped wtree start was not dispatched"
+  : > "$DISPATCH_LOG"
+  run wtree stop
+  assert_log $'wtree-stop\n' "$order: scoped wtree stop was not dispatched"
+  : > "$DISPATCH_LOG"
+  run wtree remove foo
+  assert_log $'wtree-remove foo\n' "$order: scoped wtree remove was not dispatched"
   : > "$DISPATCH_LOG"
   run other status
   assert_log $'other-prerequisite\nother-status\n' "$order: scoped other ran an aggregate recipe or ran twice"
@@ -115,6 +121,27 @@ for order in other-first wtree-first; do
   [[ $(grep -c '^wtree-status$' "$DISPATCH_LOG") -eq 1 && $(grep -c '^other-status$' "$DISPATCH_LOG") -eq 1 ]] || fail "$order: multiple goals duplicated status"
   echo "dispatch tests passed: $order"
 done
+
+# Scoped setup must retain ordinary command-line precedence without evaluating
+# hostile wtree values when recursive makes are launched.
+cat > Makefile <<'EOF'
+MODE := default
+MF_DISPATCH_SETUP := project-setup
+MF_DISPATCH_SETUP_PAIRS := wtree:add wtree:status
+include .makefiles/modules/wtree/Makefile
+.PHONY: project-setup
+project-setup:
+	@printf 'setup-mode=%s\n' '$(MODE)' >> "$$DISPATCH_LOG"
+EOF
+: > "$DISPATCH_LOG"
+hostile_make='$(shell touch make-injected)'
+run wtree add 3001 branch MODE=custom "WTREE_SLUG=$hostile_make"
+assert_log $'setup-mode=custom\nwtree-add 3001 branch\n' 'scoped setup lost command-line precedence'
+[[ ! -e make-injected ]] || fail 'recursive make evaluated hostile wtree expression'
+: > "$DISPATCH_LOG"
+run wtree status MODE=custom "WTREE_CERT_FILE=$hostile_make"
+assert_log $'setup-mode=custom\nwtree-status\n' 'two-goal scoped setup lost command-line precedence'
+[[ ! -e make-injected ]] || fail 'setup evaluated hostile wtree expression'
 
 # A partial or corrupt core must fail before dispatch or the CLI is invoked.
 printf '%s\n' 'include .makefiles/modules/wtree/Makefile' > Makefile

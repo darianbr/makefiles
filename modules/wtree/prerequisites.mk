@@ -1,6 +1,6 @@
 #
 # Filename: modules/wtree/prerequisites.mk
-# Last edited: 2026-11-20
+# Last edited: 2026-12-02 12:28:18
 # Description: Lazily install a checksum-verified wtree release binary.
 #
 
@@ -11,13 +11,13 @@ endif
 ifndef MF_WTREE_PREREQUISITES_INCLUDED
 MF_WTREE_PREREQUISITES_INCLUDED := 1
 
-WTREE_VERSION ?= 0.2.0
+WTREE_VERSION ?= 0.3.0
 WTREE_BIN ?= $(MF_TOOLS_ROOT)wtree-$(WTREE_VERSION)
 WTREE_RELEASE_URL ?= https://github.com/darianbr/worktree/releases/download/v$(WTREE_VERSION)
 WTREE_PORT ?=
 WTREE_SLUG ?=
 export WTREE_VERSION WTREE_BIN WTREE_RELEASE_URL WTREE_PORT WTREE_SLUG
-export WTREE_CONTAINER_ENGINE WTREE_CERT_FILE WTREE_KEY_FILE
+export WTREE_CERT_FILE WTREE_KEY_FILE
 
 .PHONY: mf-wtree-ensure
 mf-wtree-ensure:

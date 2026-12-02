@@ -21,12 +21,12 @@ mkdir -p "$tmp/bin" "$tmp/releases" "$tmp/archive" "$tmp/project"
 cat > "$tmp/project/Makefile" <<'EOF'
 -include .makefiles/modules/wtree/Makefile
 EOF
-for version in 0.1.0 0.2.0; do
+for version in 0.2.0 0.3.0; do
   printf '#!/bin/sh\nfixture_version=%s\n' "$version" > "$tmp/archive/wtree"
   cat >> "$tmp/archive/wtree" <<'EOF'
 printf 'args:' >> "$CLI_LOG"
 printf ' <%s>' "$@" >> "$CLI_LOG"
-printf '\nversion=<%s> engine=<%s> cert=<%s> key=<%s>\n' "$fixture_version" "${WTREE_CONTAINER_ENGINE-}" "${WTREE_CERT_FILE-}" "${WTREE_KEY_FILE-}" >> "$CLI_LOG"
+printf '\nversion=<%s> cert=<%s> key=<%s>\n' "$fixture_version" "${WTREE_CERT_FILE-}" "${WTREE_KEY_FILE-}" >> "$CLI_LOG"
 EOF
   chmod +x "$tmp/archive/wtree"
   "$real_tar" -czf "$tmp/releases/wtree_${version}_linux_amd64.tar.gz" -C "$tmp/archive" wtree
@@ -87,74 +87,88 @@ contains() { grep -F -- "$2" "$1" >/dev/null || { cat "$1" >&2; fail "missing $2
 
 # Help and scoped clean must not provision binaries or invoke the CLI.
 run wtree help
-contains "$tmp/out" 'Available targets: clean down help install machine routes start status stop up'
+contains "$tmp/out" 'Available targets: add clean help install remove start status stop'
 run wtree clean
 [[ ! -e "$CURL_LOG" && ! -e "$CLI_LOG" && ! -d .makefiles/tools ]] || fail 'help/clean had side effects'
 
 # A missing or empty port must fail before installation or CLI execution.
-fails wtree up
+fails wtree add
 contains "$tmp/out" 'WTREE_PORT'
 [[ ! -e "$CURL_LOG" && ! -e "$CLI_LOG" && ! -d .makefiles/tools ]] || fail 'missing port had side effects'
-for invocation in 'wtree up' 'up'; do
-  # Intentional splitting selects the scoped and aggregate forms.
-  fails $invocation WTREE_PORT=
-  contains "$tmp/out" 'WTREE_PORT'
-  [[ ! -e "$CURL_LOG" && ! -e "$CLI_LOG" && ! -d .makefiles/tools ]] || fail 'empty port had side effects'
-done
-fails -j4 wtree up WTREE_PORT=
+fails wtree add WTREE_PORT=
+contains "$tmp/out" 'WTREE_PORT'
+[[ ! -e "$CURL_LOG" && ! -e "$CLI_LOG" && ! -d .makefiles/tools ]] || fail 'empty port had side effects'
+fails -j4 wtree add WTREE_PORT=
 contains "$tmp/out" 'WTREE_PORT'
 [[ ! -e "$CURL_LOG" && ! -e "$CLI_LOG" && ! -d .makefiles/tools ]] || fail 'parallel empty port had side effects'
 
 # First run downloads exactly the target archive and manifest, verifies and executes it.
-run wtree up WTREE_PORT=3000 WTREE_SLUG=my-branch WTREE_CONTAINER_ENGINE=podman WTREE_CERT_FILE='/cert path/fullchain.pem' WTREE_KEY_FILE='/key path/privkey.pem'
-[[ -x .makefiles/tools/wtree-0.2.0 ]] || fail 'binary missing or not executable'
+run wtree add WTREE_PORT=3000 WTREE_SLUG=my-branch WTREE_CERT_FILE='/cert path/fullchain.pem' WTREE_KEY_FILE='/key path/privkey.pem'
+[[ -x .makefiles/tools/wtree-0.3.0 ]] || fail 'binary missing or not executable'
 [[ $(wc -l < "$CURL_LOG") -eq 2 ]] || fail 'expected exactly two downloads'
-contains "$CURL_LOG" '/v0.2.0/wtree_0.2.0_linux_amd64.tar.gz'
-contains "$CURL_LOG" '/v0.2.0/SHA256SUMS'
+contains "$CURL_LOG" '/v0.3.0/wtree_0.3.0_linux_amd64.tar.gz'
+contains "$CURL_LOG" '/v0.3.0/SHA256SUMS'
 contains "$TOOL_LOG" sha256sum
 contains "$TOOL_LOG" tar
-contains "$CLI_LOG" 'args: <up> <--port> <3000> <--slug> <my-branch>'
-contains "$CLI_LOG" 'version=<0.2.0> engine=<podman> cert=</cert path/fullchain.pem> key=</key path/privkey.pem>'
+contains "$CLI_LOG" 'args: <add> <3000> <my-branch>'
+contains "$CLI_LOG" 'version=<0.3.0> cert=</cert path/fullchain.pem> key=</key path/privkey.pem>'
 run wtree status
-run wtree routes
-run wtree start WTREE_PORT=3000 WTREE_SLUG=my-branch
-run wtree stop WTREE_SLUG=my-branch
-run wtree start 3001 positional-slug
-run wtree stop positional-slug
-run wtree machine start
-run wtree machine stop
+run wtree start
+run wtree stop
+run wtree add 3001 positional-slug
+run wtree remove positional-slug
+run wtree add 3002 WTREE_SLUG=variable-slug
+run wtree add 3003 positional-slug WTREE_PORT=9999 WTREE_SLUG=ignored
+run wtree remove positional-slug WTREE_SLUG=ignored
 contains "$CLI_LOG" 'args: <status>'
-contains "$CLI_LOG" 'args: <down> <--slug> <my-branch>'
-contains "$CLI_LOG" 'args: <up> <--port> <3001> <--slug> <positional-slug>'
-contains "$CLI_LOG" 'args: <down> <--slug> <positional-slug>'
-contains "$CLI_LOG" 'args: <machine> <start>'
-contains "$CLI_LOG" 'args: <machine> <stop>'
-run wtree down WTREE_SLUG=my-branch
-contains "$CLI_LOG" 'args: <status>'
-contains "$CLI_LOG" 'args: <down> <--slug> <my-branch>'
+contains "$CLI_LOG" 'args: <start>'
+contains "$CLI_LOG" 'args: <stop>'
+contains "$CLI_LOG" 'args: <add> <3001> <positional-slug>'
+contains "$CLI_LOG" 'args: <add> <3002> <variable-slug>'
+contains "$CLI_LOG" 'args: <add> <3003> <positional-slug>'
+contains "$CLI_LOG" 'args: <remove> <positional-slug>'
+run wtree remove WTREE_SLUG=my-branch
+contains "$CLI_LOG" 'args: <remove> <my-branch>'
 [[ $(wc -l < "$CURL_LOG") -eq 2 ]] || fail 'cached binary was downloaded again'
 before=$(wc -l < "$CLI_LOG")
-fails wtree up WTREE_PORT=
+fails wtree add WTREE_PORT=
 contains "$tmp/out" 'WTREE_PORT'
 [[ $(wc -l < "$CLI_LOG") -eq $before && $(wc -l < "$CURL_LOG") -eq 2 ]] || fail 'empty port invoked cached CLI or downloaded'
 
 # Make variable values are data, not shell fragments, even when they contain quotes.
 hostile_slug="x'; touch shell-injected; #"
-run wtree down "WTREE_SLUG=$hostile_slug"
-contains "$CLI_LOG" "args: <down> <--slug> <$hostile_slug>"
+run wtree remove "WTREE_SLUG=$hostile_slug"
+contains "$CLI_LOG" "args: <remove> <$hostile_slug>"
 [[ ! -e shell-injected ]] || fail 'slug executed shell commands'
 hostile_port="3'; touch shell-injected; #"
-run wtree up "WTREE_PORT=$hostile_port"
-contains "$CLI_LOG" "args: <up> <--port> <$hostile_port>"
+run wtree add "WTREE_PORT=$hostile_port"
+contains "$CLI_LOG" "args: <add> <$hostile_port>"
 [[ ! -e shell-injected ]] || fail 'port executed shell commands'
+hostile_make='$(shell touch make-injected)'
+run wtree add "WTREE_PORT=$hostile_make" "WTREE_SLUG=$hostile_make"
+contains "$CLI_LOG" "args: <add> <$hostile_make> <$hostile_make>"
+run wtree status "WTREE_CERT_FILE=$hostile_make" "WTREE_KEY_FILE=$hostile_make"
+contains "$CLI_LOG" "cert=<$hostile_make> key=<$hostile_make>"
+[[ ! -e make-injected ]] || fail 'command-line make expressions executed'
+
+# Unsupported aliases, extra arguments, and unsafe positional goals fail closed.
+before=$(wc -l < "$CLI_LOG")
+for alias in up down routes machine; do fails wtree "$alias"; done
+fails wtree add 3000 slug extra
+fails wtree remove slug extra
+for action in start stop status help install clean; do fails wtree "$action" extra; done
+fails wtree add 3000 'x;touch shell-injected'
+fails wtree remove 'x";touch shell-injected;#'
+fails wtree 'start";touch shell-injected;#'
+[[ ! -e shell-injected && $(wc -l < "$CLI_LOG") -eq $before ]] || fail 'invalid invocation caused side effects'
 
 run wtree install WTREE_VERSION=0.2.0
 [[ -x .makefiles/tools/wtree-0.2.0 ]] || fail 'version did not select a new cache path'
 contains "$CURL_LOG" '/v0.2.0/wtree_0.2.0_linux_amd64.tar.gz'
 run wtree status WTREE_VERSION=0.2.0
 contains "$CLI_LOG" 'version=<0.2.0>'
-run wtree down
-contains "$CLI_LOG" 'args: <down>'
+run wtree remove
+contains "$CLI_LOG" 'args: <remove>'
 TEST_OS=Darwin TEST_ARCH=arm64 run wtree install WTREE_VERSION=0.2.0 'WTREE_BIN=custom tools/wtree'
 [[ -x 'custom tools/wtree' ]] || fail 'custom binary path with spaces was not installed'
 contains "$CURL_LOG" '/v0.2.0/wtree_0.2.0_darwin_arm64.tar.gz'
@@ -191,7 +205,7 @@ contains "$tmp/out" 'WTREE_BIN'
 
 before=$(wc -l < "$CLI_LOG")
 run wtree clean
-[[ $(wc -l < "$CLI_LOG") -eq $before && -x .makefiles/tools/wtree-0.2.0 ]] || fail 'clean touched CLI or binary'
+[[ $(wc -l < "$CLI_LOG") -eq $before && -x .makefiles/tools/wtree-0.3.0 ]] || fail 'clean touched CLI or binary'
 
 # A consumer can compose the module with a project-owned foreground server.
 cat > Makefile <<'EOF'
@@ -201,8 +215,8 @@ include .makefiles/modules/wtree/Makefile
 .PHONY: start stop
 start:
 EOF
-printf '\t%s\n' '$(MAKE) wtree up' 'python3 -m http.server "$$WTREE_PORT" --bind 127.0.0.1' >> Makefile
-printf 'stop:\n\t%s\n' '$(MAKE) wtree down' >> Makefile
+printf '\t%s\n' '$(MAKE) wtree add' 'python3 -m http.server "$$WTREE_PORT" --bind 127.0.0.1' >> Makefile
+printf 'stop:\n\t%s\n' '$(MAKE) wtree remove' >> Makefile
 cat > "$tmp/bin/python3" <<'EOF'
 #!/bin/sh
 printf 'server:' >> "$CLI_LOG"
@@ -210,14 +224,16 @@ printf ' <%s>' "$@" >> "$CLI_LOG"
 printf '\n' >> "$CLI_LOG"
 EOF
 chmod +x "$tmp/bin/python3"
+: > "$CLI_LOG"
 run start WTREE_PORT=3456 WTREE_SLUG=example
 run stop WTREE_SLUG=example
-contains "$CLI_LOG" 'args: <up> <--port> <3456> <--slug> <example>'
+contains "$CLI_LOG" 'args: <add> <3456> <example>'
 contains "$CLI_LOG" 'server: <-m> <http.server> <3456> <--bind> <127.0.0.1>'
-contains "$CLI_LOG" 'args: <down> <--slug> <example>'
+contains "$CLI_LOG" 'args: <remove> <example>'
+[[ $(grep -c '^args:' "$CLI_LOG") -eq 2 ]] || fail 'project start/stop ran extra proxy operations'
 hostile_consumer_port='3"; touch consumer-injected; #'
 run start "WTREE_PORT=$hostile_consumer_port"
-contains "$CLI_LOG" "args: <up> <--port> <$hostile_consumer_port>"
+contains "$CLI_LOG" "args: <add> <$hostile_consumer_port>"
 contains "$CLI_LOG" "server: <-m> <http.server> <$hostile_consumer_port> <--bind> <127.0.0.1>"
 [[ ! -e consumer-injected ]] || fail 'consumer port executed shell commands'
 
@@ -249,8 +265,8 @@ TEST_ARCH=riscv64 fails wtree install WTREE_VERSION=0.2.0
 contains "$tmp/out" 'unsupported'
 fails wtree install WTREE_VERSION=0.2.0 WTREE_RELEASE_URL=http://example.invalid
 contains "$tmp/out" 'HTTPS'
-fails wtree install WTREE_VERSION=0.3.0
-[[ ! -e .makefiles/tools/wtree-0.3.0 ]] || fail 'failed download installed binary'
+fails wtree install WTREE_VERSION=0.4.0
+[[ ! -e .makefiles/tools/wtree-0.4.0 ]] || fail 'failed download installed binary'
 mkdir "$tmp/empty-path"
 if PATH="$tmp/empty-path" "$real_make" --no-print-directory wtree install WTREE_VERSION=0.2.0 >"$tmp/out" 2>&1; then
   fail 'missing curl was accepted'
