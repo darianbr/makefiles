@@ -13,9 +13,6 @@ endif
 ifneq ($(filter command line environment environment override,$(origin WTREE_SLUG)),)
 override WTREE_SLUG := $(value WTREE_SLUG)
 endif
-ifneq ($(filter command line environment environment override,$(origin WTREE_VERSION)),)
-override WTREE_VERSION := $(value WTREE_VERSION)
-endif
 ifneq ($(filter command line environment environment override,$(origin WTREE_BIN)),)
 override WTREE_BIN := $(value WTREE_BIN)
 endif

@@ -319,9 +319,9 @@ does not install Go.
 
 | Variable | Purpose |
 |----------|---------|
-| `WTREE_VERSION` | Release version without `v` (default from `.makefiles/modules/wtree/version.mk`). |
-| `WTREE_BIN` | Executable file path (default `.makefiles/tools/wtree-$(WTREE_VERSION)`); symlinks and directories are rejected. |
-| `WTREE_RELEASE_URL` | HTTPS release directory (default `https://github.com/darianbr/worktree/releases/download/v$(WTREE_VERSION)`); override if releases are hosted elsewhere. |
+| `WTREE_BIN` | Executable file path (default `.makefiles/tools/wtree-latest`); symlinks and directories are rejected. |
+| `WTREE_RELEASE_API_URL` | HTTPS latest-release API URL. |
+| `WTREE_RELEASE_URL` | HTTPS release download directory (default `https://github.com/darianbr/worktree/releases/download`); override if releases are hosted elsewhere. |
 | `WTREE_PORT` | Alternative local development-server port for `add`. |
 | `WTREE_SLUG` | Alternative optional route slug for `add` and `remove`. |
 | `WTREE_CERT_FILE`, `WTREE_KEY_FILE` | Optional certificate and key paths forwarded to the CLI. |
@@ -341,9 +341,8 @@ Restart the proxy after replacing TLS files. See the wtree documentation for
 trust setup, migration and platform validation.
 
 The selected release must contain these commands and the native proxy; releases
-older than `0.3.0` are incompatible. Set `WTREE_RELEASE_URL` or `WTREE_VERSION`
-when using a different compatible published release, or set `WTREE_BIN` to a
-compatible locally built binary.
+older than `0.3.0` are incompatible. Set `WTREE_RELEASE_API_URL` or `WTREE_RELEASE_URL` when using a compatible
+release mirror, or set `WTREE_BIN` to a compatible locally built binary.
 
 Aggregate-contributing targets use double-colon (`::`) so multiple modules can contribute to the same target name. `make clean` runs the shared root cleanup and the `clean::` recipes from every imported module that defines them, in import order; for the Composer + Docker example above, that is root + composer + docker. The Codeception, PHPUnit, and Composer clean recipes are independent and do not invoke one another.
 

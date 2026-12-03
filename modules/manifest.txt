@@ -38,4 +38,3 @@ vitest/targets.mk
 wtree/Makefile
 wtree/prerequisites.mk
 wtree/targets.mk
-wtree/version.mk
