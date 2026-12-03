@@ -152,7 +152,7 @@ contains "$tmp/out" 'WTREE_PORT'
 
 # First run downloads exactly the target archive and manifest, verifies and executes it.
 run wtree add WTREE_PORT=3000 WTREE_SLUG=my-branch WTREE_CERT_FILE='/cert path/fullchain.pem' WTREE_KEY_FILE='/key path/privkey.pem'
-[[ -x ".makefiles/tools/wtree-latest" ]] || fail 'binary missing or not executable'
+[[ -x ".makefiles/tools/wtree" ]] || fail 'binary missing or not executable'
 [[ $(wc -l < "$CURL_LOG") -eq 3 ]] || fail 'expected latest API lookup and exactly two downloads'
 contains "$CURL_LOG" "/v$latest_version/wtree_${latest_version}_linux_amd64.tar.gz"
 contains "$CURL_LOG" "/v$latest_version/SHA256SUMS"
@@ -211,7 +211,7 @@ fails wtree 'start";touch shell-injected;#'
 [[ ! -e shell-injected && $(wc -l < "$CLI_LOG") -eq $before ]] || fail 'invalid invocation caused side effects'
 
 run wtree install
-[[ -x .makefiles/tools/wtree-latest ]] || fail 'latest cache binary missing'
+[[ -x .makefiles/tools/wtree ]] || fail 'latest cache binary missing'
 contains "$CURL_LOG" '/v0.4.2/wtree_0.4.2_linux_amd64.tar.gz'
 run wtree status
 contains "$CLI_LOG" 'version=<0.4.2>'
@@ -253,7 +253,7 @@ contains "$tmp/out" 'WTREE_BIN'
 
 before=$(wc -l < "$CLI_LOG")
 run wtree clean
-[[ $(wc -l < "$CLI_LOG") -eq $before && -x ".makefiles/tools/wtree-latest" ]] || fail 'clean touched CLI or binary'
+[[ $(wc -l < "$CLI_LOG") -eq $before && -x ".makefiles/tools/wtree" ]] || fail 'clean touched CLI or binary'
 
 # A consumer can compose the module with a project-owned foreground server.
 cat > Makefile <<'EOF'
@@ -286,19 +286,19 @@ contains "$CLI_LOG" "server: <-m> <http.server> <$hostile_consumer_port> <--bind
 [[ ! -e consumer-injected ]] || fail 'consumer port executed shell commands'
 
 # Checksum mismatch, absent entry, unsupported platform, and missing tools fail closed.
-rm -f .makefiles/tools/wtree-latest
+rm -f .makefiles/tools/wtree
 printf '%064d  wtree_0.4.2_linux_amd64.tar.gz\n' 0 > "$tmp/releases/SHA256SUMS"
 fails wtree install
 contains "$tmp/out" 'checksum'
-[[ ! -e .makefiles/tools/wtree-latest ]] || fail 'corrupt binary installed'
+[[ ! -e .makefiles/tools/wtree ]] || fail 'corrupt binary installed'
 printf '%064d  other.tar.gz\n' 0 > "$tmp/releases/SHA256SUMS"
 fails wtree install
 contains "$tmp/out" 'checksum'
-[[ ! -e .makefiles/tools/wtree-latest ]] || fail 'binary installed without manifest entry'
+[[ ! -e .makefiles/tools/wtree ]] || fail 'binary installed without manifest entry'
 printf '%064d  wtree_0.4.2_linux_amd64.tar.gz\n%064d  wtree_0.4.2_linux_amd64.tar.gz\n' 0 0 > "$tmp/releases/SHA256SUMS"
 fails wtree install
 contains "$tmp/out" 'duplicate checksum'
-[[ ! -e .makefiles/tools/wtree-latest ]] || fail 'binary installed with duplicate checksums'
+[[ ! -e .makefiles/tools/wtree ]] || fail 'binary installed with duplicate checksums'
 TEST_LATEST_TAG=not-a-tag fails wtree install
 contains "$tmp/out" 'invalid latest release tag'
 [[ ! -e shell-injected ]] || fail 'invalid latest tag evaluated shell expressions'
@@ -313,7 +313,7 @@ if PATH="$tmp/empty-path" "$real_make" --no-print-directory wtree install >"$tmp
   fail 'missing curl was accepted'
 fi
 contains "$tmp/out" 'required tool not found: curl'
-[[ ! -e .makefiles/tools/wtree-latest ]] || fail 'failed bootstrap installed binary'
+[[ ! -e .makefiles/tools/wtree ]] || fail 'failed bootstrap installed binary'
 [[ -z $(find .makefiles/tools -name '.wtree.*' -print) ]] || fail 'temporary files remain after failure'
 
 # Exercise the macOS-style shasum fallback with sha256sum absent from PATH.
@@ -328,10 +328,10 @@ for tool in curl uname tar shasum gzip cp awk mktemp mkdir chmod mv rm echo; do
 done
 PATH="$tmp/fallback-path" "$real_make" --no-print-directory wtree install >"$tmp/out" 2>&1 || { cat "$tmp/out" >&2; fail 'shasum fallback'; }
 contains "$TOOL_LOG" shasum
-[[ -x .makefiles/tools/wtree-latest ]] || fail 'shasum fallback did not install binary'
+[[ -x .makefiles/tools/wtree ]] || fail 'shasum fallback did not install binary'
 
 # A correctly checksummed archive with a symlink is not an executable artifact.
-rm -f .makefiles/tools/wtree-latest "$tmp/archive/wtree"
+rm -f .makefiles/tools/wtree "$tmp/archive/wtree"
 ln -s SHA256SUMS "$tmp/archive/wtree"
 "$real_tar" -czf "$tmp/releases/wtree_0.4.2_linux_amd64.tar.gz" -C "$tmp/archive" wtree
 if [[ -n "$real_sha256sum" ]]; then
@@ -341,7 +341,7 @@ else
 fi
 fails wtree install
 contains "$tmp/out" 'regular wtree binary'
-[[ ! -e .makefiles/tools/wtree-latest ]] || fail 'symlink archive installed'
+[[ ! -e .makefiles/tools/wtree ]] || fail 'symlink archive installed'
 
 # Hardlinks are not regular executable payloads either, even when their target
 # happens to exist in the installation directory.
@@ -356,6 +356,6 @@ else
 fi
 fails wtree install
 contains "$tmp/out" 'regular wtree binary'
-[[ ! -e .makefiles/tools/wtree-latest ]] || fail 'hardlink archive installed'
+[[ ! -e .makefiles/tools/wtree ]] || fail 'hardlink archive installed'
 
 echo 'wtree module tests passed'

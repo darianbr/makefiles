@@ -319,7 +319,7 @@ does not install Go.
 
 | Variable | Purpose |
 |----------|---------|
-| `WTREE_BIN` | Executable file path (default `.makefiles/tools/wtree-latest`); symlinks and directories are rejected. |
+| `WTREE_BIN` | Executable file path (default `.makefiles/tools/wtree`); symlinks and directories are rejected. |
 | `WTREE_LATEST_URL` | HTTPS latest-release redirect URL. |
 | `WTREE_RELEASE_URL` | HTTPS release download directory (default `https://github.com/darianbr/worktree/releases/download`); override if releases are hosted elsewhere. |
 | `WTREE_PORT` | Alternative local development-server port for `add`. |

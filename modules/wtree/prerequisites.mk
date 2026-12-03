@@ -11,7 +11,7 @@ endif
 ifndef MF_WTREE_PREREQUISITES_INCLUDED
 MF_WTREE_PREREQUISITES_INCLUDED := 1
 
-WTREE_LATEST_BIN := $(MF_TOOLS_ROOT)wtree-latest
+WTREE_LATEST_BIN := $(MF_TOOLS_ROOT)wtree
 WTREE_BIN ?= $(WTREE_LATEST_BIN)
 WTREE_LATEST_URL ?= https://github.com/darianbr/worktree/releases/latest
 WTREE_RELEASE_URL ?= https://github.com/darianbr/worktree/releases/download
