@@ -320,7 +320,7 @@ does not install Go.
 | Variable | Purpose |
 |----------|---------|
 | `WTREE_BIN` | Executable file path (default `.makefiles/tools/wtree-latest`); symlinks and directories are rejected. |
-| `WTREE_RELEASE_API_URL` | HTTPS latest-release API URL. |
+| `WTREE_LATEST_URL` | HTTPS latest-release redirect URL. |
 | `WTREE_RELEASE_URL` | HTTPS release download directory (default `https://github.com/darianbr/worktree/releases/download`); override if releases are hosted elsewhere. |
 | `WTREE_PORT` | Alternative local development-server port for `add`. |
 | `WTREE_SLUG` | Alternative optional route slug for `add` and `remove`. |
@@ -340,9 +340,9 @@ separately by the intended clients. Keep the CA and leaf private keys out of Git
 Restart the proxy after replacing TLS files. See the wtree documentation for
 trust setup, migration and platform validation.
 
-The selected release must contain these commands and the native proxy; releases
-older than `0.3.0` are incompatible. Set `WTREE_RELEASE_API_URL` or `WTREE_RELEASE_URL` when using a compatible
-release mirror, or set `WTREE_BIN` to a compatible locally built binary.
+The selected latest release must contain these commands and the native proxy.
+Set `WTREE_LATEST_URL` or `WTREE_RELEASE_URL` when using a compatible release
+mirror, or set `WTREE_BIN` to a compatible locally built binary.
 
 Aggregate-contributing targets use double-colon (`::`) so multiple modules can contribute to the same target name. `make clean` runs the shared root cleanup and the `clean::` recipes from every imported module that defines them, in import order; for the Composer + Docker example above, that is root + composer + docker. The Codeception, PHPUnit, and Composer clean recipes are independent and do not invoke one another.
 

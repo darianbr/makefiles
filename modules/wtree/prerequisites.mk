@@ -13,11 +13,11 @@ MF_WTREE_PREREQUISITES_INCLUDED := 1
 
 WTREE_LATEST_BIN := $(MF_TOOLS_ROOT)wtree-latest
 WTREE_BIN ?= $(WTREE_LATEST_BIN)
-WTREE_RELEASE_API_URL ?= https://api.github.com/repos/darianbr/worktree/releases/latest
+WTREE_LATEST_URL ?= https://github.com/darianbr/worktree/releases/latest
 WTREE_RELEASE_URL ?= https://github.com/darianbr/worktree/releases/download
 WTREE_PORT ?=
 WTREE_SLUG ?=
-export WTREE_LATEST_BIN WTREE_BIN WTREE_RELEASE_API_URL WTREE_RELEASE_URL WTREE_PORT WTREE_SLUG
+export WTREE_LATEST_BIN WTREE_BIN WTREE_LATEST_URL WTREE_RELEASE_URL WTREE_PORT WTREE_SLUG
 export WTREE_CERT_FILE WTREE_KEY_FILE
 
 .PHONY: mf-wtree-ensure
@@ -43,14 +43,14 @@ mf-wtree-ensure:
 		*) echo '[wtree] unsupported operating system (supported: Linux and macOS)' >&2; exit 1 ;; esac; \
 	case "$$(uname -m)" in x86_64|amd64) arch=amd64 ;; arm64|aarch64) arch=arm64 ;; \
 		*) echo '[wtree] unsupported architecture (supported: amd64 and arm64)' >&2; exit 1 ;; esac; \
-	case "$$WTREE_RELEASE_API_URL" in https://*) ;; *) echo '[wtree] release API URL must use HTTPS' >&2; exit 1 ;; esac; \
+	case "$$WTREE_LATEST_URL" in https://*) ;; *) echo '[wtree] latest release URL must use HTTPS' >&2; exit 1 ;; esac; \
 	case "$$WTREE_RELEASE_URL" in https://*) ;; *) echo '[wtree] release URL must use HTTPS' >&2; exit 1 ;; esac; \
 	dir=$${dest%/*}; if [ "$$dir" = "$$dest" ]; then dir=.; fi; \
 	mkdir -p "$$dir"; \
 	tmp=$$(mktemp -d "$$dir/.wtree.XXXXXXXX"); \
 	trap 'rm -rf "$$tmp"' EXIT HUP INT TERM; \
-	curl -fsSL --proto '=https' --proto-redir '=https' "$$WTREE_RELEASE_API_URL" -o "$$tmp/latest.json"; \
-	tag=$$(awk -F'"' '/"tag_name"/ { for (i = 1; i <= NF; i++) if ($$i == "tag_name") { print $$(i + 2); exit } }' "$$tmp/latest.json"); \
+	effective=$$(curl -fsSL --proto '=https' --proto-redir '=https' -o /dev/null -w '%{url_effective}' "$$WTREE_LATEST_URL"); \
+	tag=$${effective##*/}; \
 	printf '%s' "$$tag" | awk '/^v[0-9][0-9A-Za-z.+-]*$$/ { ok=1 } END { exit !ok }' || \
 		{ echo '[wtree] invalid latest release tag' >&2; exit 1; }; \
 	version=$${tag#v}; \

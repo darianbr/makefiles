@@ -42,12 +42,13 @@ fi
 cat > "$tmp/bin/curl" <<'EOF'
 #!/bin/sh
 set -eu
-url= out= protocol= redirect_protocol=
+url= out= protocol= redirect_protocol= effective=
 while [ "$#" -gt 0 ]; do
   case "$1" in
     -o) out=$2; shift 2 ;;
     --proto) protocol=$2; shift 2 ;;
     --proto-redir) redirect_protocol=$2; shift 2 ;;
+  -w) effective=$2; shift 2 ;;
     -*) shift ;;
     *) url=$1; shift ;;
   esac
@@ -56,7 +57,9 @@ printf '%s\n' "$url" >> "$CURL_LOG"
 case "$url" in https://*) ;; *) exit 1 ;; esac
 case "$url" in
   */releases/latest)
-    printf '{"tag_name":"%s"}' "${TEST_LATEST_TAG:-v0.4.2}" > "$out"
+    if [ -n "$effective" ]; then
+      printf 'https://github.com/darianbr/worktree/releases/tag/%s' "${TEST_LATEST_TAG:-v0.4.2}"
+    fi
     exit 0
     ;;
 esac
